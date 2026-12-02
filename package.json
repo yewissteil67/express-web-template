@@ -1,0 +1,13 @@
+{
+  "name": "express-web",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Express Web App & API Starter for DroidNode",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

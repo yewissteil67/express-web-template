@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DroidNode Web App</title>
+  <style>
+    :root {
+      --desk: #DCD8CE;
+      --desk-dot: #B8B2A4;
+      --chassis: #F4F2EC;
+      --chassis-sub: #EAE6DC;
+      --ink: #191816;
+      --ink-muted: #5F5C54;
+      --rule: #C7C2B6;
+      --accent: #E5481A;
+      --accent-dark: #B9350E;
+      --screen-bg: #161814;
+      --screen-bevel: #0C0D0B;
+      --screen-grid: #252922;
+      --phosphor: #A9E63D;
+      --phosphor-dim: #5F7A33;
+      --amber: #F2B538;
+      --screen-text: #DDE3D5;
+      --screen-muted: #7C8474;
+      --font-sans: 'Space Grotesk', 'Helvetica Neue', 'Roboto', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', 'IBM Plex Mono', 'Roboto Mono', 'SFMono-Regular', ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      color: var(--ink);
+      background-color: var(--desk);
+      background-image: radial-gradient(var(--desk-dot) 1px, transparent 1px);
+      background-size: 20px 20px;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .instrument {
+      position: relative;
+      width: 100%;
+      max-width: 680px;
+      background: var(--chassis);
+      border: 2px solid var(--ink);
+      box-shadow: 7px 7px 0 var(--ink);
+    }
+
+    /* Corner registration crosshairs */
+    .crosshair {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      opacity: 0.45;
+      pointer-events: none;
+    }
+    .crosshair::before,
+    .crosshair::after {
+      content: '';
+      position: absolute;
+      background: var(--ink);
+    }
+    .crosshair::before {
+      top: 3.5px;
+      left: 0;
+      width: 8px;
+      height: 1px;
+    }
+    .crosshair::after {
+      left: 3.5px;
+      top: 0;
+      width: 1px;
+      height: 8px;
+    }
+    .ch-tl { top: 6px; left: 6px; }
+    .ch-tr { top: 6px; right: 6px; }
+    .ch-bl { bottom: 6px; left: 6px; }
+    .ch-br { bottom: 6px; right: 6px; }
+
+    /* Top serial strip */
+    .strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 28px;
+      border-bottom: 1.5px solid var(--ink);
+      background: var(--chassis-sub);
+    }
+
+    .brand-tag {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .emblem {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .serial {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .serial span {
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .vent {
+      display: grid;
+      grid-template-columns: repeat(8, 4px);
+      grid-template-rows: repeat(2, 4px);
+      gap: 4px;
+    }
+    .vent i {
+      display: block;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--ink);
+      opacity: 0.28;
+    }
+
+    /* Header section */
+    .header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 22px 26px 20px;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-size: clamp(22px, 4vw, 28px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .title-wrap p {
+      margin: 7px 0 0;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+      max-width: 42ch;
+    }
+
+    .status-module {
+      flex-shrink: 0;
+      border: 1.5px solid var(--ink);
+      background: #FFFFFF;
+      padding: 8px 12px;
+      min-width: 132px;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .led {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      border: 1px solid var(--ink);
+      background: var(--amber);
+      flex-shrink: 0;
+      transition: background 0.2s ease;
+    }
+    .led.online {
+      background: var(--phosphor);
+      box-shadow: 0 0 0 2px rgba(169, 230, 61, 0.28);
+    }
+    .led.offline {
+      background: var(--accent);
+      box-shadow: 0 0 0 2px rgba(229, 72, 26, 0.24);
+    }
+
+    .status-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .latency-readout {
+      margin-top: 5px;
+      padding-top: 5px;
+      border-top: 1px dashed var(--rule);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+      font-variant-numeric: tabular-nums;
+    }
+    .latency-readout strong {
+      color: var(--ink);
+    }
+
+    /* Recessed dark telemetry LCD bay */
+    .bay-wrap {
+      padding: 18px 26px;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .screen {
+      background: var(--screen-bg);
+      border: 2px solid var(--screen-bevel);
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.55);
+      color: var(--screen-text);
+      padding: 16px 18px 14px;
+      font-family: var(--font-mono);
+    }
+
+    .screen-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--screen-grid);
+      font-size: 10.5px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--screen-muted);
+    }
+
+    .screen-bar .endpoint {
+      color: var(--phosphor);
+      font-weight: 700;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      padding: 16px 0 14px;
+      border-bottom: 1px solid var(--screen-grid);
+    }
+
+    .kpi {
+      min-width: 0;
+    }
+
+    .kpi-label {
+      font-size: 10px;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--screen-muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-size: clamp(18px, 3vw, 23px);
+      font-weight: 700;
+      color: var(--screen-text);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+
+    .kpi-value.highlight {
+      color: var(--phosphor);
+    }
+
+    .kpi-unit {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--screen-muted);
+      margin-left: 3px;
+    }
+
+    /* Segmented LED meter for memory */
+    .segments {
+      display: flex;
+      gap: 3px;
+      margin-top: 9px;
+    }
+    .seg {
+      height: 5px;
+      flex: 1;
+      background: #272B23;
+      transition: background 0.25s ease;
+    }
+    .seg.on {
+      background: var(--phosphor);
+    }
+    .seg.warn {
+      background: var(--amber);
+    }
+    .seg.hot {
+      background: var(--accent);
+    }
+
+    /* Core pips */
+    .pips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 9px;
+    }
+    .pip {
+      width: 7px;
+      height: 5px;
+      background: var(--phosphor-dim);
+    }
+    .pip.lit {
+      background: var(--phosphor);
+    }
+
+    .sub-note {
+      margin-top: 8px;
+      font-size: 10px;
+      color: var(--screen-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Oscilloscope / RSS trace strip */
+    .trace-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 12px;
+    }
+
+    .trace-meta {
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--screen-muted);
+      flex-shrink: 0;
+    }
+    .trace-meta strong {
+      display: block;
+      margin-top: 2px;
+      color: var(--screen-text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .trace-canvas-wrap {
+      flex: 1;
+      height: 36px;
+      background: #11130F;
+      border: 1px solid var(--screen-grid);
+      position: relative;
+      overflow: hidden;
+    }
+
+    canvas#rssTrace {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Spec matrix on faceplate */
+    .specs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1.5px solid var(--ink);
+    }
+
+    .spec-cell {
+      padding: 13px 16px;
+      border-right: 1px solid var(--rule);
+    }
+    .spec-cell:last-child {
+      border-right: none;
+    }
+    .spec-cell:first-child {
+      padding-left: 26px;
+    }
+
+    .spec-key {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 5px;
+    }
+
+    .spec-val {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Tactile control deck */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 26px;
+      background: var(--chassis-sub);
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      border: 1.5px solid var(--ink);
+      padding: 9px 14px;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #FFFFFF;
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+    .btn-primary:hover {
+      background: var(--accent-dark);
+    }
+    .btn-primary:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 var(--ink);
+    }
+
+    .btn-secondary {
+      background: var(--chassis);
+      color: var(--ink);
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+    .btn-secondary:hover {
+      background: #FFFFFF;
+    }
+    .btn-secondary:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 var(--ink);
+    }
+    .btn-secondary[aria-expanded="true"] {
+      background: var(--ink);
+      color: var(--chassis);
+    }
+
+    /* Hardware rocker switch */
+    .switch-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      user-select: none;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .switch-input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .rocker {
+      width: 38px;
+      height: 20px;
+      border: 1.5px solid var(--ink);
+      background: var(--chassis);
+      position: relative;
+      display: inline-block;
+      transition: background 0.15s ease;
+    }
+    .rocker::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 13px;
+      height: 13px;
+      background: var(--ink);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .switch-input:checked + .rocker {
+      background: #FFFFFF;
+    }
+    .switch-input:checked + .rocker::after {
+      transform: translateX(18px);
+      background: var(--accent);
+    }
+
+    /* Raw JSON drawer */
+    .drawer {
+      display: none;
+      border-top: 1.5px solid var(--ink);
+      background: var(--screen-bg);
+      padding: 14px 26px 18px;
+    }
+    .drawer.open {
+      display: block;
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--screen-muted);
+    }
+
+    .btn-copy {
+      background: transparent;
+      color: var(--screen-text);
+      border: 1px solid #3C4236;
+      padding: 4px 10px;
+      font-size: 10px;
+      box-shadow: none;
+    }
+    .btn-copy:hover {
+      border-color: var(--phosphor);
+      color: var(--phosphor);
+    }
+
+    pre#stats {
+      margin: 0;
+      padding: 12px 14px;
+      background: #10120E;
+      border: 1px solid var(--screen-grid);
+      color: var(--phosphor);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      overflow-x: auto;
+    }
+
+    /* Bottom chassis stamp */
+    .footer-stamp {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 28px;
+      border-top: 1px solid var(--rule);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    @media (max-width: 600px) {
+      .strip, .header, .bay-wrap, .controls, .drawer, .footer-stamp {
+        padding-left: 16px;
+        padding-right: 16px;
+      }
+      .header {
+        flex-direction: column;
+      }
+      .status-module {
+        width: 100%;
+      }
+      .kpi-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+      .specs {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .spec-cell {
+        border-bottom: 1px solid var(--rule);
+      }
+      .spec-cell:first-child {
+        padding-left: 16px;
+      }
+      .spec-cell:nth-child(2n) {
+        border-right: none;
+      }
+      .spec-cell:nth-last-child(-n+2) {
+        border-bottom: none;
+      }
+      .vent {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="instrument" aria-label="DroidNode Server Telemetry">
+    <span class="crosshair ch-tl" aria-hidden="true"></span>
+    <span class="crosshair ch-tr" aria-hidden="true"></span>
+    <span class="crosshair ch-bl" aria-hidden="true"></span>
+    <span class="crosshair ch-br" aria-hidden="true"></span>
+
+    <div class="strip">
+      <div class="brand-tag">
+        <svg class="emblem" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="1" y="1" width="22" height="22" stroke="#191816" stroke-width="2" />
+          <rect x="5" y="5" width="5" height="5" fill="#E5481A" />
+          <rect x="14" y="5" width="5" height="5" fill="#191816" />
+          <rect x="5" y="14" width="5" height="5" fill="#191816" />
+          <rect x="14" y="14" width="5" height="5" fill="#191816" />
+          <path d="M10 7.5H14M7.5 10V14M16.5 10V14" stroke="#191816" stroke-width="1.5" />
+        </svg>
+        <div class="serial">DN-01 <span>// POCKET RUNTIME</span></div>
+      </div>
+      <div class="vent" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      </div>
+    </div>
+
+    <header class="header">
+      <div class="title-wrap">
+        <h1 id="appTitle">DroidNode Express Server</h1>
+        <p>Server Node.js ini berjalan langsung di perangkat Android melalui DroidNode.</p>
+      </div>
+      <div class="status-module">
+        <div class="status-row">
+          <span class="led" id="statusLed"></span>
+          <span class="status-label" id="statusText">SYNCING</span>
+        </div>
+        <div class="latency-readout">
+          <span>PING</span>
+          <strong id="latencyVal">-- ms</strong>
+        </div>
+      </div>
+    </header>
+
+    <section class="bay-wrap" aria-label="Live Telemetry">
+      <div class="screen">
+        <div class="screen-bar">
+          <span class="endpoint">GET /api/health</span>
+          <span id="lastSync">SYNC --:--:--</span>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Uptime</div>
+            <div class="kpi-value highlight" id="uptimeVal">00:00:00</div>
+            <div class="sub-note" id="uptimeSecNote">0 detik aktif</div>
+          </div>
+
+          <div class="kpi">
+            <div class="kpi-label">Memory RSS</div>
+            <div class="kpi-value"><span id="memVal">--</span><span class="kpi-unit">MB</span></div>
+            <div class="segments" id="memSegments" aria-hidden="true"></div>
+          </div>
+
+          <div class="kpi">
+            <div class="kpi-label">CPU Threads</div>
+            <div class="kpi-value"><span id="cpuVal">--</span><span class="kpi-unit">CORES</span></div>
+            <div class="pips" id="cpuPips" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="trace-row">
+          <div class="trace-meta">
+            RSS TRACE
+            <strong id="traceRange">WAIT</strong>
+          </div>
+          <div class="trace-canvas-wrap">
+            <canvas id="rssTrace" width="420" height="36"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="specs" aria-label="Runtime Specifications">
+      <div class="spec-cell">
+        <div class="spec-key">Node</div>
+        <div class="spec-val" id="specNode">--</div>
+      </div>
+      <div class="spec-cell">
+        <div class="spec-key">Arch</div>
+        <div class="spec-val" id="specArch">--</div>
+      </div>
+      <div class="spec-cell">
+        <div class="spec-key">Platform</div>
+        <div class="spec-val" id="specPlatform">--</div>
+      </div>
+      <div class="spec-cell">
+        <div class="spec-key">Host</div>
+        <div class="spec-val" id="specHost">--</div>
+      </div>
+    </section>
+
+    <section class="controls" aria-label="Instrument Controls">
+      <div class="btn-group">
+        <button type="button" class="btn-primary" id="refreshBtn">Ping /api/health</button>
+        <button type="button" class="btn-secondary" id="rawToggleBtn" aria-expanded="false" aria-controls="rawDrawer">Raw JSON</button>
+      </div>
+      <label class="switch-label" for="autoPollToggle">
+        <input class="switch-input" type="checkbox" id="autoPollToggle" checked />
+        <span class="rocker" aria-hidden="true"></span>
+        Auto 3s
+      </label>
+    </section>
+
+    <section class="drawer" id="rawDrawer" aria-label="Raw JSON Payload">
+      <div class="drawer-head">
+        <span>PAYLOAD // /api/health</span>
+        <button type="button" class="btn-copy" id="copyBtn">Copy JSON</button>
+      </div>
+      <pre id="stats">Memuat /api/health...</pre>
+    </section>
+
+    <footer class="footer-stamp">
+      <span>DROIDNODE // EXPRESS</span>
+      <span id="pollCount">SAMPLES: 00</span>
+    </footer>
+  </main>
+
+  <script>
+    const els = {
+      title: document.getElementById('appTitle'),
+      led: document.getElementById('statusLed'),
+      status: document.getElementById('statusText'),
+      latency: document.getElementById('latencyVal'),
+      lastSync: document.getElementById('lastSync'),
+      uptime: document.getElementById('uptimeVal'),
+      uptimeNote: document.getElementById('uptimeSecNote'),
+      mem: document.getElementById('memVal'),
+      memSegments: document.getElementById('memSegments'),
+      cpu: document.getElementById('cpuVal'),
+      cpuPips: document.getElementById('cpuPips'),
+      traceRange: document.getElementById('traceRange'),
+      canvas: document.getElementById('rssTrace'),
+      specNode: document.getElementById('specNode'),
+      specArch: document.getElementById('specArch'),
+      specPlatform: document.getElementById('specPlatform'),
+      specHost: document.getElementById('specHost'),
+      stats: document.getElementById('stats'),
+      pollCount: document.getElementById('pollCount'),
+      refreshBtn: document.getElementById('refreshBtn'),
+      rawToggleBtn: document.getElementById('rawToggleBtn'),
+      rawDrawer: document.getElementById('rawDrawer'),
+      copyBtn: document.getElementById('copyBtn'),
+      autoPoll: document.getElementById('autoPollToggle')
+    };
+
+    const SEGMENTS = 12;
+    const MAX_HISTORY = 24;
+    const rssHistory = [];
+    let liveUptime = null;
+    let pollCounter = 0;
+    let pollTimer = null;
+    let lastRawJson = '';
+
+    // Initialize host and memory segments
+    els.specHost.textContent = window.location.host || '127.0.0.1';
+    for (let i = 0; i < SEGMENTS; i++) {
+      const seg = document.createElement('span');
+      seg.className = 'seg';
+      els.memSegments.appendChild(seg);
+    }
+
+    function formatUptime(totalSec) {
+      const s = Math.max(0, Math.floor(totalSec));
+      const h = String(Math.floor(s / 3600)).padStart(2, '0');
+      const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+      const sec = String(s % 60).padStart(2, '0');
+      return `${h}:${m}:${sec}`;
+    }
+
+    function formatClock(date) {
+      return date.toTimeString().slice(0, 8);
+    }
+
+    function renderMemSegments(mb) {
+      // Scale 0..256 MB across 12 segments
+      const active = Math.min(SEGMENTS, Math.max(1, Math.round((mb / 256) * SEGMENTS)));
+      const nodes = els.memSegments.children;
+      for (let i = 0; i < SEGMENTS; i++) {
+        nodes[i].className = 'seg';
+        if (i < active) {
+          if (i >= 10) nodes[i].classList.add('hot');
+          else if (i >= 7) nodes[i].classList.add('warn');
+          else nodes[i].classList.add('on');
+        }
+      }
+    }
+
+    function renderCpuPips(cpus) {
+      const count = Math.min(16, Math.max(0, Number(cpus) || 0));
+      if (els.cpuPips.children.length === count) return;
+      els.cpuPips.innerHTML = '';
+      for (let i = 0; i < count; i++) {
+        const pip = document.createElement('span');
+        pip.className = 'pip lit';
+        els.cpuPips.appendChild(pip);
+      }
+    }
+
+    function drawTrace() {
+      const canvas = els.canvas;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Baseline grid
+      ctx.strokeStyle = '#22261F';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.5);
+      ctx.lineTo(w, h * 0.5);
+      ctx.stroke();
+
+      if (rssHistory.length === 0) return;
+
+      const minVal = Math.min(...rssHistory);
+      const maxVal = Math.max(...rssHistory);
+      const pad = Math.max(1.5, (maxVal - minVal) * 0.25);
+      const lo = Math.max(0, minVal - pad);
+      const hi = maxVal + pad;
+
+      els.traceRange.textContent = `${minVal.toFixed(1)}–${maxVal.toFixed(1)} MB`;
+
+      const stepX = w / (MAX_HISTORY - 1);
+      const offsetX = w - (rssHistory.length - 1) * stepX;
+
+      ctx.strokeStyle = '#A9E63D';
+      ctx.lineWidth = 1.75;
+      ctx.beginPath();
+      rssHistory.forEach((val, idx) => {
+        const x = rssHistory.length === 1 ? w - 8 : offsetX + idx * stepX;
+        const norm = hi === lo ? 0.5 : (val - lo) / (hi - lo);
+        const y = h - 6 - norm * (h - 12);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Active terminal dot
+      const lastVal = rssHistory[rssHistory.length - 1];
+      const lastNorm = hi === lo ? 0.5 : (lastVal - lo) / (hi - lo);
+      const lastY = h - 6 - lastNorm * (h - 12);
+      const lastX = rssHistory.length === 1 ? w - 8 : w - 2;
+      ctx.fillStyle = '#A9E63D';
+      ctx.fillRect(lastX - 2, lastY - 2, 4, 4);
+    }
+
+    async function fetchHealth() {
+      const start = performance.now();
+      try {
+        const res = await fetch('/api/health', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const elapsed = Math.max(1, Math.round(performance.now() - start));
+
+        pollCounter += 1;
+        els.pollCount.textContent = `SAMPLES: ${String(pollCounter).padStart(2, '0')}`;
+
+        if (data.title) {
+          document.title = data.title;
+          els.title.textContent = data.title;
+        }
+
+        els.led.className = 'led online';
+        els.status.textContent = data.ok ? 'ONLINE' : 'DEGRADED';
+        els.latency.textContent = `${elapsed} ms`;
+        els.lastSync.textContent = `SYNC ${formatClock(new Date())}`;
+
+        liveUptime = Number(data.uptimeSec || 0);
+        els.uptime.textContent = formatUptime(liveUptime);
+        els.uptimeNote.textContent = `${liveUptime.toLocaleString('id-ID')} detik aktif`;
+
+        const memMB = Number(data.memoryMB || 0);
+        els.mem.textContent = memMB.toFixed(2);
+        renderMemSegments(memMB);
+
+        rssHistory.push(memMB);
+        if (rssHistory.length > MAX_HISTORY) rssHistory.shift();
+        drawTrace();
+
+        els.cpu.textContent = String(data.cpus ?? '--').padStart(2, '0');
+        renderCpuPips(data.cpus);
+
+        els.specNode.textContent = data.node || '--';
+        els.specArch.textContent = data.arch || '--';
+        els.specPlatform.textContent = data.platform || '--';
+
+        lastRawJson = JSON.stringify(data, null, 2);
+        els.stats.textContent = lastRawJson;
+      } catch (err) {
+        els.led.className = 'led offline';
+        els.status.textContent = 'OFFLINE';
+        els.latency.textContent = 'ERR';
+        els.lastSync.textContent = `FAIL ${formatClock(new Date())}`;
+        lastRawJson = `Error: ${err.message || err}`;
+        els.stats.textContent = lastRawJson;
+      }
+    }
+
+    // Smooth 1s local uptime tick between polls
+    setInterval(() => {
+      if (liveUptime !== null && els.led.classList.contains('online')) {
+        liveUptime += 1;
+        els.uptime.textContent = formatUptime(liveUptime);
+        els.uptimeNote.textContent = `${liveUptime.toLocaleString('id-ID')} detik aktif`;
+      }
+    }, 1000);
+
+    function syncAutoPoll() {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = null;
+      if (els.autoPoll.checked) {
+        pollTimer = setInterval(fetchHealth, 3000);
+      }
+    }
+
+    els.refreshBtn.addEventListener('click', fetchHealth);
+    els.autoPoll.addEventListener('change', syncAutoPoll);
+
+    els.rawToggleBtn.addEventListener('click', () => {
+      const isOpen = els.rawDrawer.classList.toggle('open');
+      els.rawToggleBtn.setAttribute('aria-expanded', String(isOpen));
+    });
+
+    els.copyBtn.addEventListener('click', async () => {
+      if (!lastRawJson) return;
+      try {
+        await navigator.clipboard.writeText(lastRawJson);
+        els.copyBtn.textContent = 'Copied';
+        setTimeout(() => { els.copyBtn.textContent = 'Copy JSON'; }, 1400);
+      } catch {
+        els.copyBtn.textContent = 'Failed';
+        setTimeout(() => { els.copyBtn.textContent = 'Copy JSON'; }, 1400);
+      }
+    });
+
+    fetchHealth();
+    syncAutoPoll();
+  </script>
+</body>
+</html>
